@@ -1,0 +1,108 @@
+from rest_framework import viewsets, permissions, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django.utils import timezone
+
+from .models import (
+    Category, Course, Module, Lesson, Quiz, Question,
+    Assignment, CourseReview, CourseFAQ, LearningObjective, Prerequisite,
+    InstructorAnalytics, Notification
+)
+from .serializers import (
+    CategorySerializer,  CourseSerializer,
+    ModuleSerializer, LessonSerializer, QuizSerializer, QuestionSerializer,
+    AssignmentSerializer, CourseReviewSerializer, CourseFAQSerializer,
+    LearningObjectiveSerializer, PrerequisiteSerializer,
+    InstructorAnalyticsSerializer, NotificationSerializer
+)
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+
+class CourseViewSet(viewsets.ModelViewSet):
+    queryset = Course.objects.select_related(
+        'category', 'instructor', 'pricing_tier'
+    ).all()
+    serializer_class = CourseSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+
+    def perform_create(self, serializer):
+        serializer.save(instructor=self.request.user)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def approve(self, request, pk=None):
+        course = self.get_object()
+        course.approval_status = 'approved'
+        course.reviewed_by = request.user
+        course.reviewed_at = timezone.now()
+        course.save()
+        return Response({"message": "Course approved"})
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def reject(self, request, pk=None):
+        course = self.get_object()
+        course.approval_status = 'rejected'
+        course.rejection_reason = request.data.get('reason', '')
+        course.reviewed_by = request.user
+        course.reviewed_at = timezone.now()
+        course.save()
+        return Response({"message": "Course rejected"})
+class ModuleViewSet(viewsets.ModelViewSet):
+    queryset = Module.objects.select_related('course').all()
+    serializer_class = ModuleSerializer
+    permission_classes = [permissions.IsAuthenticated]
+class LessonViewSet(viewsets.ModelViewSet):
+    queryset = Lesson.objects.select_related('module').all()
+    serializer_class = LessonSerializer
+    permission_classes = [permissions.IsAuthenticated]
+class QuizViewSet(viewsets.ModelViewSet):
+    queryset = Quiz.objects.select_related('lesson').all()
+    serializer_class = QuizSerializer
+    permission_classes = [permissions.IsAuthenticated]
+class QuestionViewSet(viewsets.ModelViewSet):
+    queryset = Question.objects.select_related('quiz').all()
+    serializer_class = QuestionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+class AssignmentViewSet(viewsets.ModelViewSet):
+    queryset = Assignment.objects.select_related('lesson').all()
+    serializer_class = AssignmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+class CourseReviewViewSet(viewsets.ModelViewSet):
+    queryset = CourseReview.objects.select_related('course', 'student').all()
+    serializer_class = CourseReviewSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def perform_create(self, serializer):
+        serializer.save(student=self.request.user)
+class CourseFAQViewSet(viewsets.ModelViewSet):
+    queryset = CourseFAQ.objects.all()
+    serializer_class = CourseFAQSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+
+class LearningObjectiveViewSet(viewsets.ModelViewSet):
+    queryset = LearningObjective.objects.all()
+    serializer_class = LearningObjectiveSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+
+class PrerequisiteViewSet(viewsets.ModelViewSet):
+    queryset = Prerequisite.objects.all()
+    serializer_class = PrerequisiteSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+class NotificationViewSet(viewsets.ModelViewSet):
+    serializer_class = NotificationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Notification.objects.filter(user=self.request.user)
+
+    @action(detail=False, methods=['post'])
+    def mark_all_read(self, request):
+        Notification.objects.filter(user=request.user, is_read=False).update(
+            is_read=True,
+            read_at=timezone.now()
+        )
+        return Response({"message": "All notifications marked as read"})

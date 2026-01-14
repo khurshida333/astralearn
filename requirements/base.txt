@@ -1,0 +1,25 @@
+# Core Django
+Django>=6.0,<6.1
+djangorestframework>=3.14,<4.0
+
+# Database
+psycopg2-binary>=2.9,<3.0  # ✅ Uncomment this!
+
+# API & Security
+django-cors-headers>=4.0,<5.0
+djangorestframework-simplejwt>=5.3,<6.0
+
+# Task Queue
+celery>=5.3,<6.0
+redis>=5.0,<6.0
+
+# Environment variables
+python-dotenv>=1.0,<2.0
+
+# Image handling
+Pillow>=10.0,<11.0  # ✅ Uncomment this!
+
+# Utilities
+python-dateutil>=2.8,<3.0
+
+stripe==7.9.0
